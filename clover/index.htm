@@ -1,0 +1,1708 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <!-- Required for the page to scale properly on phones -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Clover</title>
+    <style>
+        :root {
+            --clover-green: rgb(19, 86, 19);
+            --clover-blue: rgb(0, 132, 255);
+            --clover-gray: rgb(202, 200, 200);
+            --clover-ink: rgb(3, 7, 3);
+            --nav-green: rgb(8, 49, 8);
+            --nav-collapsed: 64px;
+            --nav-expanded: min(260px, 80vw);
+        }
+
+        html {
+            height: 100%;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100%;
+            background-color: var(--clover-ink);
+            font-family: 'Futura', 'Trebuchet MS', sans-serif;
+        }
+
+        /* Background lives in its own fixed layer. This works on iOS Safari,
+           where background-attachment: fixed does not. */
+        .bg {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            background-image: url('CLOVER_horizontal.jpg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+
+        /* The slip image sits on top of the background. It flashes in, then fades away slowly. */
+        .bg.bg-slip {
+            opacity: 0;
+        }
+
+        .bg-slip.flash {
+            animation: bg-flash 0.8s linear;
+        }
+
+        @keyframes bg-flash {
+            0% { filter: brightness(3.5) contrast(1.3); }
+            10% { filter: brightness(0.3); }
+            20% { filter: brightness(2.4); }
+            32% { filter: brightness(0.6); }
+            46% { filter: brightness(1.6); }
+            100% { filter: brightness(1); }
+        }
+
+        /* Portrait screens (phones) get the vertical image */
+        @media (orientation: portrait) {
+            .bg {
+                background-image: url('CLOVER_vertical.jpg');
+                background-size: cover;
+                background-position: center;
+            }
+        }
+
+        /* ---------- Spinning text ---------- */
+        .spinner-wrap {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        .spinner {
+            width: min(80vmin, 400px);
+            height: min(80vmin, 400px);
+            overflow: visible;
+            border-radius: 50%;
+            pointer-events: auto;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        @media (hover: hover) {
+            .spinner {
+                cursor: grab;
+            }
+
+            .spinner.grabbing {
+                cursor: grabbing;
+            }
+        }
+
+        .spinner text {
+            font-family: 'Futura', sans-serif;
+            font-size: 80px;
+            letter-spacing: 6px;
+            stroke-width: 2px;
+            paint-order: stroke;
+        }
+
+        /* ---------- Side navigation ---------- */
+        .sidenav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 10;
+            box-sizing: border-box;
+            height: 100vh;
+            height: 100dvh;
+            width: calc(var(--nav-collapsed) + env(safe-area-inset-left, 0px));
+            padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background: var(--nav-green);
+            border-right: 1px solid rgba(202, 200, 200, 0.25);
+            transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.45s ease;
+        }
+
+        /* Thin accent line down the edge so it always reads as "there" */
+        .sidenav::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 2px;
+            height: 100%;
+            background: linear-gradient(180deg, var(--clover-blue), var(--clover-gray));
+            opacity: 0;
+        }
+
+        /* Open states: hover (mouse), keyboard focus, or tapped (touch) */
+        @media (hover: hover) {
+            .sidenav:hover {
+                width: calc(var(--nav-expanded) + env(safe-area-inset-left, 0px));
+                box-shadow: 8px 0 40px rgba(0, 0, 0, 0.45);
+            }
+        }
+
+        .sidenav:has(:focus-visible),
+        .sidenav.open {
+            width: calc(var(--nav-expanded) + env(safe-area-inset-left, 0px));
+            box-shadow: 8px 0 40px rgba(0, 0, 0, 0.45);
+        }
+
+        .brand {
+            all: unset;
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            padding: 22px 20px 26px;
+            cursor: pointer;
+            color: white;
+            white-space: nowrap;
+        }
+
+        .brand img {
+            display: block;
+            object-fit: contain;
+            flex: none;
+            width: 24px;
+            height: 24px;
+        }
+
+        .brand .label {
+            font-size: 22px;
+            letter-spacing: 6px;
+            text-transform: lowercase;
+        }
+
+        .nav-links {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .nav-links a {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            padding: 16px 20px;
+            color: var(--clover-gray);
+            text-decoration: none;
+            white-space: nowrap;
+            transition: background 0.25s ease, color 0.25s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .nav-links a svg {
+            flex: none;
+            width: 24px;
+            height: 24px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.7;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .label {
+            opacity: 0;
+            transform: translateX(-10px);
+            transition: opacity 0.25s ease, transform 0.35s ease;
+        }
+
+        .nav-links .label {
+            font-size: 14px;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+        }
+
+        .sidenav:has(:focus-visible) .label,
+        .sidenav.open .label {
+            opacity: 1;
+            transform: none;
+            transition-delay: 0.12s;
+        }
+
+        @media (hover: hover) {
+            .sidenav:hover .label {
+                opacity: 1;
+                transform: none;
+                transition-delay: 0.12s;
+            }
+
+            .nav-links a:hover {
+                background: rgba(255, 255, 255, 0.12);
+                color: white;
+            }
+        }
+
+        .nav-links a:active,
+        .nav-links a:focus-visible,
+        .nav-links a[aria-current="page"],
+        .nav-links a[aria-expanded="true"] {
+            background: rgba(255, 255, 255, 0.12);
+            color: white;
+            outline: none;
+        }
+
+        /* Left accent bar on the active/hovered link */
+        .nav-links a::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 20%;
+            height: 60%;
+            width: 3px;
+            border-radius: 0 3px 3px 0;
+            background: var(--clover-blue);
+            opacity: 0;
+            transition: opacity 0.25s ease;
+        }
+
+        .nav-links a:active::before,
+        .nav-links a:focus-visible::before,
+        .nav-links a[aria-current="page"]::before,
+        .nav-links a[aria-expanded="true"]::before {
+            opacity: 1;
+        }
+
+        @media (hover: hover) {
+            .nav-links a:hover::before {
+                opacity: 1;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .sidenav,
+            .label {
+                transition-duration: 0.01s;
+            }
+        }
+
+        /* ---------- Mobile: navigation moves to the bottom ---------- */
+        @media (max-width: 700px),
+        (hover: none) and (max-height: 500px) {
+
+            /* Same rule for every state, so hover, tap and focus can't resize it */
+            .sidenav,
+            .sidenav:hover,
+            .sidenav.open,
+            .sidenav:has(:focus-visible) {
+                top: auto;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                width: 100%;
+                height: auto;
+                padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+                flex-direction: row;
+                border-right: none;
+                border-top: 1px solid rgba(202, 200, 200, 0.25);
+                background: var(--nav-green);
+                box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.4);
+                transition: none;
+            }
+
+            /* Accent line moves from the right edge to the top edge */
+            .sidenav::after {
+                top: 0;
+                left: 0;
+                right: auto;
+                width: 100%;
+                height: 2px;
+                background: linear-gradient(90deg, var(--clover-blue), var(--clover-gray));
+            }
+
+            /* No toggle needed: the bar is always fully visible */
+            .brand {
+                display: none;
+            }
+
+            .nav-links {
+                flex-direction: row;
+                justify-content: space-around;
+                gap: 0;
+                width: 100%;
+            }
+
+            .nav-links li {
+                flex: 1;
+            }
+
+            /* Icon on top, label underneath */
+            .nav-links a {
+                flex-direction: column;
+                justify-content: center;
+                gap: 8px;
+                padding: 22px 4px;
+            }
+
+            /* Labels are always shown on mobile */
+            .nav-links .label,
+            .sidenav .label {
+                opacity: 1;
+                transform: none;
+                font-size: 13px;
+                letter-spacing: 2px;
+            }
+
+            /* Bigger icons on mobile */
+            .nav-links a svg {
+                width: 36px;
+                height: 36px;
+            }
+
+            /* Active accent bar sits on top of the tab instead of the left */
+            .nav-links a::before {
+                left: 20%;
+                top: 0;
+                width: 60%;
+                height: 3px;
+                border-radius: 0 0 3px 3px;
+            }
+        }
+        /* ---------- Single-page transition ---------- */
+        /* Let the page scroll up and down natively, but leave sideways swipes to the carousel */
+        html,
+        body,
+        .view {
+            touch-action: pan-y;
+        }
+
+        .player input[type="range"] {
+            touch-action: none;
+        }
+
+        /* Carousel: home, listen and shows sit on a ring, one screen-width apart.
+           JS sets --pos on each: 0 = on screen, 1 = one screen to the right,
+           -1 = one screen to the left. */
+        .spinner-wrap {
+            --pos: 0;
+            transform: translateX(calc((var(--pos) + var(--drag, 0)) * 100vw));
+            transition: transform 0.9s cubic-bezier(0.65, 0, 0.35, 1);
+        }
+
+        .view {
+            position: fixed;
+            inset: 0;
+            z-index: 5;
+            box-sizing: border-box;
+            display: flex;
+            overflow-y: auto;
+            color: white;
+            padding: calc(32px + env(safe-area-inset-top, 0px)) 24px 32px calc(var(--nav-collapsed) + 24px + env(safe-area-inset-left, 0px));
+            --pos: 1;
+            transform: translateX(calc((var(--pos) + var(--drag, 0)) * 100vw));
+            transition: transform 0.9s cubic-bezier(0.65, 0, 0.35, 1);
+        }
+
+        .view .panel {
+            margin: auto;
+            width: min(640px, 100%);
+            padding: 32px;
+            box-sizing: border-box;
+            background: linear-gradient(180deg, rgba(3, 7, 3, 0.7), rgba(3, 7, 3, 0.55));
+            backdrop-filter: blur(16px) saturate(140%);
+            -webkit-backdrop-filter: blur(16px) saturate(140%);
+            border: 1px solid rgba(202, 200, 200, 0.25);
+            border-radius: 6px;
+        }
+
+        /* ---------- Shows calendar ---------- */
+        .view .panel.wide {
+            width: min(760px, 100%);
+        }
+
+        .cal-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 0 0 12px;
+        }
+
+        .cal-title {
+            font-size: 20px;
+            letter-spacing: 4px;
+            text-transform: lowercase;
+        }
+
+        .cal-nav {
+            all: unset;
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            color: var(--clover-gray);
+            -webkit-tap-highlight-color: transparent;
+            transition: background 0.25s ease, color 0.25s ease;
+        }
+
+        .cal-nav svg {
+            width: 22px;
+            height: 22px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.7;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .cal-nav:hover,
+        .cal-nav:focus-visible {
+            background: rgba(0, 132, 255, 0.18);
+            color: white;
+        }
+
+        .cal-nav:focus-visible {
+            outline: 2px solid var(--clover-blue);
+        }
+
+        .cal-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+        }
+
+        .cal-dow {
+            padding: 6px 0;
+            text-align: center;
+            font-size: 12px;
+            letter-spacing: 2px;
+            color: var(--clover-gray);
+        }
+
+        .cal-day {
+            position: relative;
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            aspect-ratio: 1;
+            border-radius: 4px;
+            font-size: 15px;
+            color: var(--clover-gray);
+            font-variant-numeric: tabular-nums;
+        }
+
+        button.cal-day {
+            appearance: none;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            font-family: inherit;
+            font-size: 15px;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .cal-day.today {
+            box-shadow: inset 0 0 0 1px rgba(202, 200, 200, 0.6);
+        }
+
+        .cal-day.has-show {
+            background: var(--clover-green);
+            color: white;
+            transition: background 0.25s ease;
+        }
+
+        .cal-day.has-show::after {
+            content: "";
+            position: absolute;
+            bottom: 18%;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--clover-blue);
+        }
+
+        .cal-day.has-show:hover,
+        .cal-day.has-show:focus-visible,
+        .cal-day.selected {
+            background: var(--clover-blue);
+        }
+
+        .cal-day.selected::after {
+            background: white;
+        }
+
+        .cal-day.has-show:focus-visible {
+            outline: 2px solid white;
+            outline-offset: 2px;
+        }
+
+        .cal-day.past {
+            opacity: 0.55;
+        }
+
+        .show-heading {
+            scroll-margin-top: 24px;
+            margin: 24px 0 4px;
+            font-size: 14px;
+            letter-spacing: 2px;
+            color: var(--clover-gray);
+        }
+
+        body.banner-open .show-heading {
+            scroll-margin-top: calc(var(--banner-h) + env(safe-area-inset-top, 0px) + 24px);
+        }
+
+        .show-list {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .show {
+            display: flex;
+            gap: 16px;
+            padding: 14px 12px;
+            border-bottom: 1px solid rgba(202, 200, 200, 0.15);
+        }
+
+        .show.past {
+            opacity: 0.55;
+        }
+
+        .show .when {
+            flex: none;
+            width: 92px;
+            font-size: 14px;
+            letter-spacing: 1px;
+            color: var(--clover-gray);
+        }
+
+        .show .what {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .show .venue {
+            font-size: 18px;
+            letter-spacing: 2px;
+        }
+
+        .show .where {
+            margin-top: 2px;
+            font-size: 14px;
+            letter-spacing: 1px;
+            color: var(--clover-gray);
+        }
+
+        .show .tickets {
+            display: inline-block;
+            margin-top: 8px;
+            color: var(--clover-gray);
+            font-size: 14px;
+            letter-spacing: 2px;
+            text-decoration: none;
+            border-bottom: 1px solid rgba(0, 132, 255, 0.6);
+            padding-bottom: 2px;
+        }
+
+        .show .tickets:hover,
+        .show .tickets:focus-visible {
+            color: white;
+            outline: none;
+            border-bottom-color: var(--clover-blue);
+        }
+
+        .show-empty {
+            padding: 14px 12px;
+            color: var(--clover-gray);
+            font-size: 15px;
+            letter-spacing: 1px;
+        }
+
+
+        /* ---------- Contact banner (news ticker) ---------- */
+        :root {
+            --banner-h: 44px;
+        }
+
+        .ticker {
+            position: fixed;
+            top: 0;
+            left: calc(var(--nav-collapsed) + env(safe-area-inset-left, 0px));
+            right: 0;
+            z-index: 8;
+            box-sizing: border-box;
+            display: flex;
+            align-items: stretch;
+            height: calc(var(--banner-h) + env(safe-area-inset-top, 0px));
+            padding-top: env(safe-area-inset-top, 0px);
+            background: var(--clover-green);
+            border-bottom: 2px solid var(--clover-blue);
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+            color: white;
+            transform: translateY(-110%);
+            visibility: hidden;
+            transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s 0.5s;
+        }
+
+        .ticker.open {
+            transform: none;
+            visibility: visible;
+            transition-delay: 0s;
+        }
+
+        .ticker-tag {
+            flex: none;
+            display: flex;
+            align-items: center;
+            padding: 0 18px;
+            background: var(--clover-blue);
+            font-size: 15px;
+            letter-spacing: 4px;
+            text-transform: lowercase;
+        }
+
+        .ticker-viewport {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+        }
+
+        .ticker-track {
+            display: flex;
+            width: max-content;
+            animation: ticker 30s linear infinite;
+            animation-duration: var(--ticker-duration, 30s);
+        }
+
+        .ticker-copy {
+            display: flex;
+            flex: none;
+            align-items: center;
+            min-width: 100vw;
+        }
+
+        .ticker-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding-right: 28px;
+            font-size: 17px;
+            letter-spacing: 2px;
+            white-space: nowrap;
+            color: white;
+            text-decoration: none;
+        }
+
+        .ticker-item::after {
+            content: "";
+            width: 6px;
+            height: 6px;
+            margin-left: 18px;
+            border-radius: 50%;
+            background: var(--clover-gray);
+        }
+
+        .ticker-item .kind {
+            color: var(--clover-gray);
+        }
+
+        a.ticker-item:hover,
+        a.ticker-item:focus-visible {
+            text-decoration: underline;
+            text-decoration-color: var(--clover-blue);
+            text-underline-offset: 4px;
+            outline: none;
+        }
+
+        .ticker:focus-within .ticker-track {
+            animation-play-state: paused;
+        }
+
+        @media (hover: hover) {
+            .ticker:hover .ticker-track {
+                animation-play-state: paused;
+            }
+        }
+
+        .ticker-close {
+            all: unset;
+            box-sizing: border-box;
+            flex: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: var(--banner-h);
+            cursor: pointer;
+            color: var(--clover-gray);
+            -webkit-tap-highlight-color: transparent;
+            transition: background 0.25s ease, color 0.25s ease;
+        }
+
+        .ticker-close svg {
+            width: 20px;
+            height: 20px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.7;
+            stroke-linecap: round;
+        }
+
+        .ticker-close:hover,
+        .ticker-close:focus-visible {
+            background: rgba(255, 255, 255, 0.12);
+            color: white;
+        }
+
+        .ticker-close:focus-visible {
+            outline: 2px solid white;
+            outline-offset: -4px;
+        }
+
+        @keyframes ticker {
+            from {
+                transform: translateX(0);
+            }
+
+            to {
+                transform: translateX(-50%);
+            }
+        }
+
+        /* Windows make room for the banner while it is open */
+        .view {
+            transition: transform 0.9s cubic-bezier(0.65, 0, 0.35, 1), padding-top 0.5s ease;
+        }
+
+        body.banner-open .view {
+            padding-top: calc(var(--banner-h) + env(safe-area-inset-top, 0px) + 24px);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .ticker-track {
+                animation: none;
+            }
+
+            .ticker-viewport {
+                overflow-x: auto;
+            }
+
+            .ticker-copy[aria-hidden="true"] {
+                display: none;
+            }
+
+            .ticker-copy {
+                min-width: 0;
+            }
+
+            .ticker,
+            .view {
+                transition-duration: 0.01s;
+            }
+        }
+
+        @media (max-width: 700px),
+        (hover: none) and (max-height: 500px) {
+            .ticker {
+                left: 0;
+            }
+
+            .ticker-tag {
+                padding: 0 12px;
+                font-size: 13px;
+                letter-spacing: 3px;
+            }
+
+            .ticker-item {
+                font-size: 15px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+
+            .spinner-wrap,
+            .view {
+                transition-duration: 0.01s;
+            }
+        }
+
+        .view h1 {
+            margin: 0 0 4px;
+            font-size: 40px;
+            font-weight: 400;
+            letter-spacing: 10px;
+            text-transform: lowercase;
+        }
+
+        .sub {
+            margin: 0 0 28px;
+            color: var(--clover-gray);
+            font-size: 15px;
+            letter-spacing: 1px;
+        }
+
+        /* ---------- Track list ---------- */
+        .tracks {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .track {
+            all: unset;
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            width: 100%;
+            padding: 14px 12px;
+            border-bottom: 1px solid rgba(202, 200, 200, 0.15);
+            cursor: pointer;
+            color: var(--clover-gray);
+            -webkit-tap-highlight-color: transparent;
+            transition: background 0.25s ease, color 0.25s ease;
+        }
+
+        .track svg {
+            flex: none;
+            width: 22px;
+            height: 22px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.7;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .track .title {
+            flex: 1;
+            font-size: 18px;
+            letter-spacing: 2px;
+        }
+
+        .track .time {
+            font-size: 14px;
+            letter-spacing: 1px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .track:hover,
+        .track:focus-visible {
+            background: rgba(0, 132, 255, 0.18);
+            color: white;
+        }
+
+        .track:focus-visible {
+            outline: 2px solid var(--clover-blue);
+            outline-offset: -2px;
+        }
+
+        .track[aria-current="true"] {
+            color: white;
+            box-shadow: inset 3px 0 0 var(--clover-blue);
+        }
+
+        .track .icon-pause {
+            display: none;
+        }
+
+        .track[aria-current="true"].playing .icon-play {
+            display: none;
+        }
+
+        .track[aria-current="true"].playing .icon-pause {
+            display: block;
+        }
+
+        /* ---------- Player bar ---------- */
+        .player {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-top: 24px;
+        }
+
+        .player .now {
+            flex: none;
+            width: 0;
+        }
+
+        .player input[type="range"] {
+            flex: 1;
+            min-width: 0;
+            height: 24px;
+            margin: 0;
+            background: transparent;
+            accent-color: var(--clover-blue);
+            cursor: pointer;
+        }
+
+        .player .clock {
+            flex: none;
+            font-size: 13px;
+            letter-spacing: 1px;
+            color: var(--clover-gray);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .now-title {
+            margin: 24px 0 0;
+            min-height: 1.4em;
+            font-size: 14px;
+            letter-spacing: 2px;
+            color: var(--clover-gray);
+        }
+
+        /* ---------- Streaming links ---------- */
+        .elsewhere {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 24px;
+            margin: 28px 0 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .elsewhere a {
+            color: var(--clover-gray);
+            font-size: 15px;
+            letter-spacing: 2px;
+            text-decoration: none;
+            border-bottom: 1px solid rgba(0, 132, 255, 0.6);
+            padding-bottom: 2px;
+            transition: color 0.25s ease;
+        }
+
+        .elsewhere a:hover,
+        .elsewhere a:focus-visible {
+            color: white;
+            outline: none;
+            border-bottom-color: var(--clover-blue);
+        }
+
+
+        @media (max-width: 700px),
+        (hover: none) and (max-height: 500px) {
+            .view {
+                padding: calc(24px + env(safe-area-inset-top, 0px)) 16px calc(96px + env(safe-area-inset-bottom, 0px));
+            }
+
+            .view .panel {
+                padding: 24px 18px;
+            }
+
+            .view h1 {
+                font-size: 32px;
+                letter-spacing: 8px;
+            }
+
+            .cal-grid {
+                gap: 2px;
+            }
+
+            .cal-day,
+            button.cal-day {
+                font-size: 14px;
+            }
+
+            .show .when {
+                width: 70px;
+            }
+        }
+    </style>
+</head>
+
+<body data-view="home">
+    <div class="bg"></div>
+    <div class="bg bg-slip" aria-hidden="true"></div>
+
+    <nav class="sidenav" aria-label="Main navigation">
+        <button class="brand" type="button" aria-label="Toggle menu" aria-expanded="false">
+            <!-- Four-leaf clover icon -->
+            <img src="clover_white.png" alt="" width="24" height="24">
+            <span class="label">clover</span>
+        </button>
+
+        <ul class="nav-links">
+            <li>
+                <a href="#home">
+                    <!-- Home -->
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M3 11l9-8 9 8" />
+                        <path d="M5 10v10h5v-6h4v6h5V10" />
+                    </svg>
+                    <span class="label">Home</span>
+                </a>
+            </li>
+            <li>
+                <a href="#listen">
+                    <!-- Headphones -->
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
+                        <rect x="3" y="14" width="4" height="7" rx="1.5" />
+                        <rect x="17" y="14" width="4" height="7" rx="1.5" />
+                    </svg>
+                    <span class="label">Listen</span>
+                </a>
+            </li>
+            <li>
+                <a href="#shows">
+                    <!-- Calendar -->
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="3" y="5" width="18" height="16" rx="2" />
+                        <path d="M3 10h18M8 3v4M16 3v4" />
+                    </svg>
+                    <span class="label">Shows</span>
+                </a>
+            </li>
+            <li>
+                <a href="epk.htm">
+                    <!-- Document -->
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+                        <path d="M14 3v5h5M9 13h6M9 17h6" />
+                    </svg>
+                    <span class="label">EPK</span>
+                </a>
+            </li>
+            <li>
+                <a href="#contact" id="contact-link" aria-controls="ticker" aria-expanded="false">
+                    <!-- Envelope -->
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="3" y="5" width="18" height="14" rx="2" />
+                        <path d="M3 7l9 6 9-6" />
+                    </svg>
+                    <span class="label">Contact</span>
+                </a>
+            </li>
+        </ul>
+    </nav>
+
+    <div class="spinner-wrap">
+        <svg class="spinner" viewBox="0 0 500 500" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <path id="circlePath" d="M 250,80 a 170,170 0 1,1 0,340 a 170,170 0 1,1 0,-340" />
+            </defs>
+
+            <text style="fill:rgb(202, 200, 200)">
+                <textPath href="#circlePath" startOffset="0%">clover</textPath>
+            </text>
+            <text style="fill:rgb(0, 132, 255)">
+                <textPath href="#circlePath" startOffset="25%">clover</textPath>
+            </text>
+            <text style="fill:rgb(3, 7, 3)">
+                <textPath href="#circlePath" startOffset="50%">clover</textPath>
+            </text>
+            <text style="fill:rgb(19, 86, 19)">
+                <textPath href="#circlePath" startOffset="75%">clover</textPath>
+            </text>
+        </svg>
+    </div>
+
+    <div class="ticker" id="ticker" role="region" aria-label="Contact info" inert>
+        <span class="ticker-tag">contact</span>
+        <div class="ticker-viewport">
+            <div class="ticker-track" id="ticker-track"></div>
+        </div>
+        <button class="ticker-close" id="ticker-close" type="button" aria-label="Close contact banner">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+    </div>
+
+    <main class="view" id="listen" aria-labelledby="listen-title" inert>
+        <section class="panel">
+            <h1 id="listen-title">listen</h1>
+            <p class="sub">Pick a track to play.</p>
+
+            <ul class="tracks" id="tracks"></ul>
+
+            <p class="now-title" id="now-title" aria-live="polite">Nothing playing</p>
+            <div class="player">
+                <input type="range" id="seek" min="0" max="100" value="0" step="0.1" aria-label="Seek" disabled>
+                <span class="clock" id="clock">0:00 / 0:00</span>
+            </div>
+
+            <ul class="elsewhere">
+                <li><a href="https://open.spotify.com/artist/0srCayWpypw2sLUPtHKQei?si=LQO_Wc-3Qhim9A62S0Eg2w" target="_blank">Spotify</a></li>
+                <li><a href="https://music.apple.com/us/artist/clover/1827772053" target="_blank">Apple Music</a></li>
+                <li><a href="https://cloverband.bandcamp.com/album/pulling-teeth" target="_blank">Bandcamp</a></li>
+                <li><a href="https://www.youtube.com/channel/UCzT6_wAMEZCf0c0BGc2Ge0g" target="_blank">YouTube</a></li>
+            </ul>
+
+            <audio id="audio" preload="none"></audio>
+        </section>
+    </main>
+
+    <main class="view" id="shows" aria-labelledby="shows-title" inert>
+        <section class="panel wide">
+            <h1 id="shows-title">shows</h1>
+            <p class="sub">Green days have a show. Tap one for details.</p>
+
+            <div class="cal-head">
+                <button class="cal-nav" id="cal-prev" type="button" aria-label="Previous month">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+                </button>
+                <span class="cal-title" id="cal-title" aria-live="polite"></span>
+                <button class="cal-nav" id="cal-next" type="button" aria-label="Next month">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+                </button>
+            </div>
+
+            <div class="cal-grid" id="cal-grid"></div>
+
+            <p class="show-heading" id="show-heading" aria-live="polite"></p>
+            <ul class="show-list" id="show-list"></ul>
+        </section>
+    </main>
+
+    <script>
+        // ---- Edit this list: what scrolls across the contact banner. ----
+        // href is optional. mailto: and tel: links work, and so do normal https:// links.
+        const CONTACT = [
+            { kind: 'Booking', text: 'cloverbandd@gmail.com', href: 'mailto:cloverbandd@gmail.com' },
+            { kind: 'Phone', text: '(206) 209-2088', href: 'tel:+12062092088' },
+            {kind: 'Fax', text: '(972) 532-9272', href: 'fax:+19725329272'},
+            { kind: 'Instagram', text: '@cloverthebandd', href: 'https://instagram.com/cloverthebandd' }
+        ];
+
+        // ---- Edit this list: one entry per show. date is YYYY-MM-DD. ----
+        // tickets is optional (leave '' for none). Two shows on one day is fine.
+        const SHOWS = [
+            { date: '2026-12-20', time: '8:00 PM', venue: 'The Crocodile', city: 'Seattle, WA. in support of Magenta Wave', tickets: 'https://app.opendate.io/e/magenta-wave-december-20-2026-726556?utm_source=ig&utm_medium=social&utm_content=link_in_bio&fbclid=PAZXh0bgNhZW0CMTEAcGRvZgJzcnRjBmFwcF9pZA85MzY2MTk3NDMzOTI0NTkAAacab1LA2q8Y3njECR1SLQjHo4orRAR5PwpvH3aAFRdBNxfjcUUx_NQWFTJxrg_aem_NAKnz2Iczp74rzxnfe0f1A' },
+            //{ date: '2026-12-31', time: '9:30 PM', venue: 'Another venue', city: 'City, ST', tickets: 'https://example.com/tickets' },
+            //{ date: '2027-01-15', time: '7:00 PM', venue: 'Third venue', city: 'City, ST', tickets: '' }
+        ];
+
+        // ---- Edit this list: one entry per song. Put the mp3 files in an /audio folder. ----
+        const TRACKS = [
+            { title: 'GET OUT', src: 'audio/GETOUT.wav' },
+            { title: 'Wishful Thinking', src: 'audio/Wishful.wav' },
+            { title: 'Tukwila', src: 'audio/Tukwila.wav' }
+        ];
+
+        // Touch devices have no hover, so tapping the clover icon toggles the menu.
+        const nav = document.querySelector('.sidenav');
+        const toggle = nav.querySelector('.brand');
+
+        function setOpen(open) {
+            nav.classList.toggle('open', open);
+            toggle.setAttribute('aria-expanded', open);
+        }
+
+        toggle.addEventListener('click', () => setOpen(!nav.classList.contains('open')));
+
+        // Tap anywhere outside the menu, or press Escape, to close it
+        document.addEventListener('click', (e) => {
+            if (!nav.contains(e.target)) setOpen(false);
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') setOpen(false);
+        });
+
+        // ---- Page switching: #home shows the clover, #listen / #shows slide a window in ----
+        // The carousel is a ring in this order (shows connects back round to home), so every
+        // window is next to every other one. To add a window, add it here and in the nav.
+        const ORDER = ['home', 'listen', 'shows'];
+        const slides = {
+            home: document.querySelector('.spinner-wrap'),
+            listen: document.getElementById('listen'),
+            shows: document.getElementById('shows')
+        };
+        const links = nav.querySelectorAll('.nav-links a');
+
+        function route() {
+            const name = location.hash.slice(1);
+            const active = ORDER.includes(name) ? name : 'home';
+            const here = ORDER.indexOf(active);
+            document.body.dataset.view = active;
+            const n = ORDER.length;
+            ORDER.forEach((key, i) => {
+                const el = slides[key];
+                // Shortest way round the ring: 0 = centred, 1 = right, -1 = left
+                const d = ((i - here) % n + n) % n;
+                const pos = d > n / 2 ? d - n : d;
+                const prev = el.style.getPropertyValue('--pos');
+                if (prev !== '' && Math.abs(pos - Number(prev)) > 1) {
+                    // The window that is off screen swaps sides instantly,
+                    // so it never slides across the middle.
+                    el.style.transition = 'none';
+                    el.style.setProperty('--pos', pos);
+                    el.style.setProperty('--drag', 0);
+                    void el.offsetWidth;
+                    el.style.transition = '';
+                } else {
+                    el.style.setProperty('--pos', pos);
+                    el.style.setProperty('--drag', 0);
+                }
+                if (key !== 'home') el.inert = key !== active;
+            });
+            links.forEach((a) => {
+                if (a.getAttribute('href') === '#' + active) a.setAttribute('aria-current', 'page');
+                else a.removeAttribute('aria-current');
+            });
+            setOpen(false);
+        }
+        window.addEventListener('hashchange', route);
+        links.forEach((a) => a.addEventListener('click', () => setOpen(false)));
+        route();
+
+        // ---- Player ----
+        const audio = document.getElementById('audio');
+        const list = document.getElementById('tracks');
+        const seek = document.getElementById('seek');
+        const clock = document.getElementById('clock');
+        const nowTitle = document.getElementById('now-title');
+        let current = -1;
+
+        const fmt = (s) => {
+            if (!isFinite(s)) return '0:00';
+            const m = Math.floor(s / 60);
+            return m + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+        };
+
+        const ICONS = '<svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>' +
+            '<svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>';
+
+        TRACKS.forEach((t, i) => {
+            const li = document.createElement('li');
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'track';
+            btn.innerHTML = ICONS + '<span class="title"></span><span class="time">–:––</span>';
+            btn.querySelector('.title').textContent = t.title;
+            btn.addEventListener('click', () => select(i));
+            li.appendChild(btn);
+            list.appendChild(li);
+        });
+
+        const buttons = () => [...list.querySelectorAll('.track')];
+
+        function select(i) {
+            if (i === current) {
+                audio.paused ? audio.play() : audio.pause();
+                return;
+            }
+            current = i;
+            audio.src = TRACKS[i].src;
+            audio.play().catch(() => { nowTitle.textContent = 'Could not load ' + TRACKS[i].title; });
+            nowTitle.textContent = TRACKS[i].title;
+            seek.disabled = false;
+            buttons().forEach((b, n) => {
+                if (n === i) b.setAttribute('aria-current', 'true');
+                else b.removeAttribute('aria-current');
+                b.classList.remove('playing');
+            });
+        }
+
+        const mark = (playing) => {
+            const b = buttons()[current];
+            if (b) b.classList.toggle('playing', playing);
+        };
+        audio.addEventListener('play', () => mark(true));
+        audio.addEventListener('pause', () => mark(false));
+        audio.addEventListener('ended', () => {
+            if (current < TRACKS.length - 1) select(current + 1);
+        });
+        audio.addEventListener('timeupdate', () => {
+            if (audio.duration) seek.value = (audio.currentTime / audio.duration) * 100;
+            clock.textContent = fmt(audio.currentTime) + ' / ' + fmt(audio.duration);
+        });
+        audio.addEventListener('loadedmetadata', () => {
+            const t = buttons()[current].querySelector('.time');
+            t.textContent = fmt(audio.duration);
+        });
+        audio.addEventListener('error', () => {
+            if (current >= 0) nowTitle.textContent = 'Could not load ' + TRACKS[current].title;
+        });
+        seek.addEventListener('input', () => {
+            if (audio.duration) audio.currentTime = (seek.value / 100) * audio.duration;
+        });
+
+        // ---- Shows calendar ----
+        const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+            'August', 'September', 'October', 'November', 'December'];
+        const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+        const calGrid = document.getElementById('cal-grid');
+        const calTitle = document.getElementById('cal-title');
+        const showHeading = document.getElementById('show-heading');
+        const showList = document.getElementById('show-list');
+
+        const pad = (n) => String(n).padStart(2, '0');
+        const keyOf = (y, m, d) => y + '-' + pad(m + 1) + '-' + pad(d);
+        const parseKey = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+
+        const byDate = {};
+        SHOWS.forEach((sh) => { (byDate[sh.date] = byDate[sh.date] || []).push(sh); });
+
+        const now = new Date();
+        const todayKey = keyOf(now.getFullYear(), now.getMonth(), now.getDate());
+        let viewYear = now.getFullYear();
+        let viewMonth = now.getMonth();
+        let selected = null;
+
+        function renderCalendar() {
+            calTitle.textContent = MONTHS[viewMonth] + ' ' + viewYear;
+            calGrid.replaceChildren();
+
+            DOW.forEach((d) => {
+                const el = document.createElement('div');
+                el.className = 'cal-dow';
+                el.setAttribute('aria-hidden', 'true');
+                el.textContent = d;
+                calGrid.appendChild(el);
+            });
+
+            const offset = new Date(viewYear, viewMonth, 1).getDay();
+            const count = new Date(viewYear, viewMonth + 1, 0).getDate();
+            for (let i = 0; i < offset; i++) calGrid.appendChild(document.createElement('div'));
+
+            for (let d = 1; d <= count; d++) {
+                const key = keyOf(viewYear, viewMonth, d);
+                const shows = byDate[key];
+                const cell = document.createElement(shows ? 'button' : 'div');
+                cell.className = 'cal-day';
+                cell.textContent = d;
+                if (key === todayKey) cell.classList.add('today');
+                if (key < todayKey) cell.classList.add('past');
+                if (shows) {
+                    cell.type = 'button';
+                    cell.classList.add('has-show');
+                    if (key === selected) cell.classList.add('selected');
+                    cell.setAttribute('aria-pressed', key === selected);
+                    cell.setAttribute('aria-label', MONTHS[viewMonth] + ' ' + d + ', ' +
+                        shows.length + (shows.length > 1 ? ' shows' : ' show'));
+                    cell.addEventListener('click', () => {
+                        selected = selected === key ? null : key;
+                        renderCalendar();
+                        // Bring the details into view (only when picking a day, not un-picking it)
+                        if (selected) {
+                            showHeading.scrollIntoView({
+                                behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+                                block: 'start'
+                            });
+                        }
+                    });
+                }
+                calGrid.appendChild(cell);
+            }
+            renderList();
+        }
+
+        function renderList() {
+            let items;
+            if (selected) {
+                showHeading.textContent = parseKey(selected).toLocaleDateString('en-US',
+                    { weekday: 'long', month: 'long', day: 'numeric' });
+                items = byDate[selected] || [];
+            } else {
+                showHeading.textContent = 'Shows in ' + MONTHS[viewMonth] + ' ' + viewYear;
+                const prefix = viewYear + '-' + pad(viewMonth + 1) + '-';
+                items = SHOWS.filter((sh) => sh.date.startsWith(prefix))
+                    .sort((a, b) => a.date.localeCompare(b.date));
+            }
+
+            showList.replaceChildren();
+            if (!items.length) {
+                const li = document.createElement('li');
+                li.className = 'show-empty';
+                li.textContent = 'No shows this month.';
+                showList.appendChild(li);
+                return;
+            }
+            items.forEach((sh) => {
+                const li = document.createElement('li');
+                li.className = 'show' + (sh.date < todayKey ? ' past' : '');
+
+                const when = document.createElement('div');
+                when.className = 'when';
+                when.textContent = parseKey(sh.date).toLocaleDateString('en-US',
+                    { weekday: 'short', month: 'short', day: 'numeric' }) + (sh.time ? ' · ' + sh.time : '');
+
+                const what = document.createElement('div');
+                what.className = 'what';
+                const venue = document.createElement('div');
+                venue.className = 'venue';
+                venue.textContent = sh.venue;
+                const where = document.createElement('div');
+                where.className = 'where';
+                where.textContent = sh.city;
+                what.append(venue, where);
+
+                if (sh.tickets) {
+                    const a = document.createElement('a');
+                    a.className = 'tickets';
+                    a.href = sh.tickets;
+                    a.target = '_blank';
+                    a.rel = 'noopener';
+                    a.textContent = 'Tickets';
+                    what.appendChild(a);
+                }
+                li.append(when, what);
+                showList.appendChild(li);
+            });
+        }
+
+        function changeMonth(delta) {
+            viewMonth += delta;
+            if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+            if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+            selected = null;
+            renderCalendar();
+        }
+        document.getElementById('cal-prev').addEventListener('click', () => changeMonth(-1));
+        document.getElementById('cal-next').addEventListener('click', () => changeMonth(1));
+        renderCalendar();
+
+        // ---- Swipe between windows on touch screens ----
+        // The windows follow your finger. Swipe left for the next one on the ring, right for the previous.
+        (function () {
+            let startX = 0, startY = 0, startT = 0, lastX = 0, axis = null;
+            const every = () => ORDER.map((k) => slides[k]);
+            const follow = (amount, animate) => every().forEach((el) => {
+                el.style.transition = animate ? '' : 'none';
+                el.style.setProperty('--drag', amount);
+            });
+
+            document.addEventListener('touchstart', (e) => {
+                if (e.touches.length !== 1 || e.target.closest('.sidenav, input[type="range"]')) {
+                    axis = 'ignore';
+                    return;
+                }
+                startX = lastX = e.touches[0].clientX;
+                startY = e.touches[0].clientY;
+                startT = Date.now();
+                axis = null;
+            }, { passive: true });
+
+            document.addEventListener('touchmove', (e) => {
+                if (axis === 'ignore' || axis === 'y') return;
+                const dx = e.touches[0].clientX - startX;
+                const dy = e.touches[0].clientY - startY;
+                if (axis === null) {
+                    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+                    axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+                    if (axis === 'x') setOpen(false);
+                }
+                if (axis !== 'x') return;
+                lastX = e.touches[0].clientX;
+                follow(Math.max(-1, Math.min(1, dx / window.innerWidth)), false);
+            }, { passive: true });
+
+            function finish() {
+                if (axis !== 'x') { axis = null; return; }
+                axis = null;
+                const dx = lastX - startX;
+                const speed = Math.abs(dx) / Math.max(1, Date.now() - startT);
+                const commit = Math.abs(dx) > window.innerWidth * 0.25 || (speed > 0.5 && Math.abs(dx) > 30);
+                if (commit) {
+                    const n = ORDER.length;
+                    const here = ORDER.indexOf(document.body.dataset.view);
+                    const next = ORDER[(here + (dx < 0 ? 1 : -1) + n) % n];
+                    every().forEach((el) => { el.style.transition = ''; });
+                    location.hash = '#' + next;
+                } else {
+                    follow(0, true);
+                }
+            }
+            document.addEventListener('touchend', finish);
+            document.addEventListener('touchcancel', finish);
+        })();
+
+        // ---- Contact banner ----
+        const ticker = document.getElementById('ticker');
+        const tickerTrack = document.getElementById('ticker-track');
+        const contactLink = document.getElementById('contact-link');
+
+        // Two identical copies so the scroll loops with no gap
+        [false, true].forEach((isCopy) => {
+            const copy = document.createElement('div');
+            copy.className = 'ticker-copy';
+            if (isCopy) copy.setAttribute('aria-hidden', 'true');
+            CONTACT.forEach((c) => {
+                const el = document.createElement(c.href ? 'a' : 'span');
+                el.className = 'ticker-item';
+                if (c.href) {
+                    el.href = c.href;
+                    if (c.href.startsWith('http')) { el.target = '_blank'; el.rel = 'noopener'; }
+                    if (isCopy) el.tabIndex = -1;
+                }
+                const kind = document.createElement('span');
+                kind.className = 'kind';
+                kind.textContent = c.kind;
+                el.append(kind, document.createTextNode(c.text));
+                copy.appendChild(el);
+            });
+            tickerTrack.appendChild(copy);
+        });
+
+        // Keep the scroll speed steady (about 80px per second) whatever the text length
+        function setTickerSpeed() {
+            const w = tickerTrack.firstElementChild.offsetWidth;
+            if (w) tickerTrack.style.setProperty('--ticker-duration', Math.max(8, w / 80) + 's');
+        }
+
+        function setBanner(open) {
+            ticker.classList.toggle('open', open);
+            ticker.inert = !open;
+            document.body.classList.toggle('banner-open', open);
+            contactLink.setAttribute('aria-expanded', open);
+            if (open) setTickerSpeed();
+        }
+
+        // Contact does not open a window: it toggles the banner and leaves the page where it is
+        contactLink.addEventListener('click', (e) => {
+            e.preventDefault();
+            setBanner(!ticker.classList.contains('open'));
+        });
+        document.getElementById('ticker-close').addEventListener('click', () => {
+            setBanner(false);
+            contactLink.focus();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && ticker.classList.contains('open')) setBanner(false);
+        });
+        window.addEventListener('resize', setTickerSpeed);
+
+        // ---- Spin the clover with the mouse ----
+        // Spin it the way it already turns and it flies free. Drag it against its direction
+        // and it pushes back harder and harder, until it slips out of your hand and whips back
+        // the other way while the background flashes to the next image. Tweak to taste.
+        const SPIN = {
+            idle: -30,      // resting speed, degrees per second (negative = anticlockwise)
+            settle: 1.2,    // seconds it takes to calm back down to the resting speed
+            limit: 540,     // degrees you can wind it against its direction before it slips
+            slip: -900,     // speed it whips back at when it slips
+            maxFling: 1500, // fastest it can be thrown
+            image: 'thisman.png', // flashes up when it slips
+            sound: 'flashbang.wav', // plays when it slips
+            volume: 1,      // 0 to 1
+            hold: 1,        // seconds the image stays fully visible after the flash
+            fade: 6         // seconds it then takes to fade back to the normal background
+        };
+
+        (function () {
+            const spinner = document.querySelector('.spinner');
+            const bg = document.querySelector('.bg');
+            const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const idle = reduce ? SPIN.idle / 5 : SPIN.idle;
+
+            let angle = 0, omega = idle, last = performance.now();
+            let dragging = false, wound = 0, prevPointer = 0, vel = 0, lastMove = 0, shake = 0;
+
+            // The slip image: flashes in over the background, then fades back out slowly
+            const slipLayer = document.querySelector('.bg-slip');
+            slipLayer.style.backgroundImage = "url('" + SPIN.image + "')";
+            new Image().src = SPIN.image;
+            const slipSound = new Audio(SPIN.sound);
+            slipSound.preload = 'auto';
+            slipSound.volume = SPIN.volume;
+            let fadeTimer;
+            slipLayer.addEventListener('animationend', () => slipLayer.classList.remove('flash'));
+
+            function showSlipImage() {
+                slipSound.currentTime = 0;
+                slipSound.play().catch(() => { });
+                clearTimeout(fadeTimer);
+                slipLayer.style.transition = 'none';
+                slipLayer.style.opacity = 1;
+                slipLayer.classList.remove('flash');
+                void slipLayer.offsetWidth;
+                if (!reduce) slipLayer.classList.add('flash');
+                fadeTimer = setTimeout(() => {
+                    slipLayer.style.transition = 'opacity ' + SPIN.fade + 's ease-in-out';
+                    slipLayer.style.opacity = 0;
+                }, SPIN.hold * 1000);
+            }
+
+            // Angle of the cursor around the middle of the clover (clockwise is positive)
+            function pointerAngle(e) {
+                const r = spinner.getBoundingClientRect();
+                return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI;
+            }
+
+            spinner.addEventListener('pointerdown', (e) => {
+                if (e.pointerType !== 'mouse' || e.button !== 0) return;
+                e.preventDefault();
+                spinner.setPointerCapture(e.pointerId);
+                dragging = true;
+                wound = 0;
+                vel = 0;
+                omega = 0;
+                prevPointer = pointerAngle(e);
+                lastMove = performance.now();
+                spinner.classList.add('grabbing');
+            });
+
+            spinner.addEventListener('pointermove', (e) => {
+                if (!dragging) return;
+                const now = performance.now();
+                const a = pointerAngle(e);
+                const d = ((a - prevPointer + 540) % 360) - 180; // shortest way round
+                prevPointer = a;
+
+                // Turning it against its direction (clockwise) meets more and more resistance
+                let grip = 1;
+                if (d > 0) {
+                    const r = Math.min(1, wound / SPIN.limit);
+                    grip = 1 - r * r;
+                }
+                wound = Math.max(0, wound + d);
+                const turn = d * grip;
+                angle += turn;
+
+                const dt = Math.max(1, now - lastMove) / 1000;
+                vel = vel * 0.7 + (turn / dt) * 0.3;
+                lastMove = now;
+
+                if (wound >= SPIN.limit) slip();
+            });
+
+            // The clover slips out of the cursor and whips back the other way
+            function slip() {
+                dragging = false;
+                shake = 0;
+                omega = SPIN.slip;
+                spinner.classList.remove('grabbing');
+                showSlipImage();
+            }
+
+            function release() {
+                if (dragging) {
+                    dragging = false;
+                    // Thrown if the cursor was still moving when let go, otherwise it just drops
+                    omega = performance.now() - lastMove < 80
+                        ? Math.max(-SPIN.maxFling, Math.min(SPIN.maxFling, vel)) : 0;
+                }
+                shake = 0;
+                spinner.classList.remove('grabbing');
+            }
+            spinner.addEventListener('pointerup', release);
+            spinner.addEventListener('pointercancel', release);
+
+            function frame(now) {
+                const dt = Math.min(0.05, (now - last) / 1000);
+                last = now;
+                if (dragging) {
+                    // It strains and shudders as it gets close to slipping
+                    const r = Math.min(1, wound / SPIN.limit);
+                    shake = reduce ? 0 : Math.sin(now / 12) * r * r * r * 1.5;
+                } else {
+                    omega = idle + (omega - idle) * Math.exp(-dt / SPIN.settle);
+                    angle += omega * dt;
+                }
+                angle %= 360;
+                spinner.style.transform = 'rotate(' + (angle + shake) + 'deg)';
+                requestAnimationFrame(frame);
+            }
+            requestAnimationFrame(frame);
+        })();
+    </script>
+</body>
+
+</html>
